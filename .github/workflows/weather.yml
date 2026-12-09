@@ -2,8 +2,7 @@
 name: Update weather
 on:
   schedule:
-    - cron: "30 * * * *"   # stuendlich, Minute 7 (das Wettermodell rechnet ohnehin nur alle 3 h neu)
-      timezone: "Europe/Berlin"
+    - cron: "17 * * * *"   # stuendlich (Minute 17; zur vollen Stunde ist GitHub am staerksten ausgelastet)
   workflow_dispatch:       # manuell startbar (Actions -> Update weather -> Run workflow)
 permissions:
   contents: write

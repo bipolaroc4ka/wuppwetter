@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wuppertal Wetter</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--_bg:#eef0f3;--_card:#fff;--_fg:#16191d;--_mut:#6b7580;--_acc:#1f6feb}
+@media(prefers-color-scheme:dark){:root{--_bg:#0f1214;--_card:#1b1f23;--_fg:#e8ebee;--_mut:#98a3ae;--_acc:#5aa2ff}}
+:root{--bg:var(--tg-theme-secondary-bg-color,var(--_bg));--card:var(--tg-theme-bg-color,var(--_card));
+ --fg:var(--tg-theme-text-color,var(--_fg));--mut:var(--tg-theme-hint-color,var(--_mut));
+ --acc:var(--tg-theme-button-color,var(--_acc));--accfg:var(--tg-theme-button-text-color,#fff);
+ --line:rgba(128,128,128,.25)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:15px/1.4 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);
+ padding:0 12px calc(24px + env(safe-area-inset-bottom))}
+button,select{font:inherit;color:inherit}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0 8px}
+.picker{display:flex;gap:6px;flex:1;min-width:0}
+.picker select{flex:1;min-width:0;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.ib{width:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:17px}
+.lang button{border:1px solid var(--line);background:var(--card);padding:6px 8px;border-radius:8px;margin-left:3px;font-size:13px}
+.lang button.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.card{background:var(--card);border-radius:18px;padding:14px;margin-bottom:12px;overflow:hidden}
+.card h2{font-size:13px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.hide{display:none!important}
+.seg{display:flex;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;overflow:hidden}.seg button{flex:1;padding:8px 6px;font-size:13px;background:var(--card);border:0;color:var(--fg)}.seg button.on{background:var(--acc);color:var(--accfg);font-weight:600}
+.flg{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mut);margin-top:8px}.flg i{display:block;width:46px;height:8px;border-radius:4px}.flg i+span+i{margin-left:10px}
+.flg i.r{background:linear-gradient(90deg,#82cdff,#46a0f5,#286ee1,#4b46cd,#a52daa)}.flg i.s{background:linear-gradient(90deg,#c8defe,#a09afa,#7d5fe1,#5f37be)}
+.fsum{font-size:13px;margin-top:8px;font-weight:600}
+
+.ic{display:block;flex:none}.hemo{display:flex;justify-content:flex-end}.hh .e{display:flex;justify-content:center}
+#loc.busy{opacity:.5;animation:lp 1s infinite}@keyframes lp{50%{opacity:1}}
+#nc-card.dry #nc-bars,#nc-card.dry #nc-axis{display:none}#nc-card.dry .nc-sum{margin-bottom:0}
+
+/* Hero */
+.hname{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}
+.badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:20px;background:var(--bg);color:var(--mut)}
+.hmain{display:flex;align-items:center;justify-content:space-between;margin:6px 0 2px}
+.htemp{font-size:76px;font-weight:200;line-height:1;letter-spacing:-2px}
+.hwx{text-align:right;font-size:15px}.hemo{font-size:46px;line-height:1.1}
+.hmeta{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--mut);font-size:14px}
+.hvs{margin-top:8px;font-size:14px;font-weight:600}
+#hero{position:relative}#fx{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}#hero-body{position:relative}
+.share{margin-left:auto;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:16px;line-height:1}
+.warn{border-radius:14px;margin-bottom:12px;padding:10px 12px;font-size:13px;border-left:6px solid #e0b000;background:#fff6d6;color:#4a3a00}
+.warn.sev-moderate{border-color:#f08a00;background:#ffe9cc;color:#4d2c00}
+.warn.sev-severe{border-color:#d32f2f;background:#ffdada;color:#5a0b0b}
+.warn.sev-extreme{border-color:#7b1020;background:#f6c9d0;color:#3d0610}
+.warn summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;list-style:none}.warn summary::-webkit-details-marker{display:none}
+.warn summary span{white-space:nowrap;opacity:.8}.warn p{margin:6px 0 0}.warn .src{font-size:11px;opacity:.7}
+.alert{background:#fff3cd;color:#664d03;border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.alert a{color:inherit;font-weight:600}
+/* Nowcast */
+.nc-sum{font-weight:600;margin-bottom:10px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:64px}
+.bars i{flex:1;border-radius:4px 4px 2px 2px;background:var(--acc);min-height:3px}
+.bars i.z{background:var(--line)}
+.axis{display:flex;gap:6px;font-size:11px;color:var(--mut);margin-top:3px}.axis span{flex:1;text-align:center}
+/* Hourly */
+.hscroll{display:flex;gap:2px;overflow-x:auto;margin:0 -6px;padding:0 6px 4px;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.hh{flex:0 0 54px;text-align:center;font-size:13px}
+.hh b{display:block;font-size:16px;font-weight:600}.hh .e{font-size:22px;margin:4px 0}.hh .p{color:var(--acc);font-size:11px;min-height:14px}
+.hh .t0{color:var(--mut)}
+/* Daily */
+.dr{display:grid;grid-template-columns:66px 26px 34px 1fr 34px 56px;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.dr:first-of-type{border-top:0}
+.dr .lo{color:var(--mut);text-align:right}.dr .pr{color:var(--acc);font-size:12px;text-align:right}
+.track{height:5px;border-radius:3px;background:var(--line);position:relative}
+.track i{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#4aa3df,#f0a040)}
+/* Karte */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.chip{padding:7px 13px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:14px;white-space:nowrap}
+.chip.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.legend{height:8px;border-radius:4px}
+.lgl{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin:2px 0 8px}
+.tbar{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.tbar button{width:40px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.tbar input{flex:1;min-width:0}
+.tbar span{min-width:92px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+.rbar{margin:0 0 10px;padding:10px 12px 8px;border-radius:14px;background:var(--bg)}
+.rtop{display:flex;align-items:center;gap:10px}
+.rtop button{width:38px;height:38px;border-radius:50%;border:0;background:var(--acc);color:var(--accfg);font-size:14px;flex:none}
+.rtime{flex:1;line-height:1.15}.rtime b{font-size:20px;font-variant-numeric:tabular-nums}.rtime span{display:block;font-size:12px;color:var(--mut)}
+.rtag{font-size:11px;font-weight:600;padding:3px 9px;border-radius:12px;background:var(--line)}
+.rops{display:flex;gap:8px;align-items:center;margin-top:8px}.rops .chip{padding:5px 11px;font-size:12px}#rnote{font-size:11px;color:var(--mut);line-height:1.3}
+#rleg{display:block;max-width:100%;margin-top:8px;background:#fff;border-radius:8px;padding:3px}#rleg.hide{display:none}
+.rtag.fc{background:var(--acc);color:var(--accfg)}
+.rtrack{position:relative;margin-top:8px}.rtrack input{width:100%;margin:0;display:block}
+.rtrack .now{position:absolute;top:-4px;width:2px;height:6px;background:var(--fg);opacity:.55;pointer-events:none;transform:translateX(-1px)}
+.rends{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:2px}
+#map{height:360px;border-radius:14px;overflow:hidden}
+.msg{margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff3cd;color:#664d03;font-size:13px}
+.info{margin:8px 0 0;font-size:13px;color:var(--mut)}
+.how{margin-top:10px;font-size:13px}.how summary{cursor:pointer;color:var(--acc);font-weight:600;list-style:none}.how summary::-webkit-details-marker{display:none}
+.pw{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.pin{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;border:2px solid #fff;box-shadow:0 1px 4px #0006}
+.pin.hills{border-radius:30%;border-color:#222}
+.pin.reg{border-color:#fff;font-size:12px;box-shadow:0 0 0 1.5px #0007,0 1px 4px #0008}.rp span{font-size:10px}.rp{display:flex;flex-direction:column;align-items:center}.rp span{font-size:11px;font-weight:600;color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap;margin-top:1px}
+.pin.sel{outline:3px solid var(--acc,#1f6feb);outline-offset:2px}
+.radar-tiles{filter:blur(1px) saturate(1.2)}
+.dark-tiles{filter:invert(1) hue-rotate(180deg) grayscale(.6) brightness(.75) contrast(.95)}
+.leaflet-tooltip.wup{background:#1f6feb;color:#fff;border:0;font-weight:600}
+/* Tal/Hoehen */
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mini{background:var(--bg);border-radius:14px;padding:10px}
+.mini h3{margin:0;font-size:14px;font-weight:700}
+.mini .sub{font-size:12px;color:var(--mut);margin:1px 0 4px}
+.big{font-size:26px;font-weight:700}
+.row{display:flex;justify-content:space-between;font-size:13px;margin-top:3px}
+.diff{margin-top:10px;font-size:14px}.hint{margin-top:8px;font-weight:600}
+footer{padding:4px 2px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="picker">
+    <select id="dist" aria-label="District"></select>
+    <button class="ib" id="loc" type="button">📍</button>
+  </div>
+  <div class="lang"><button data-l="de">DE</button><button data-l="ru">RU</button><button data-l="en">EN</button></div>
+</header>
+
+<div id="warns" class="hide"></div>
+<section class="card" id="hero"><canvas id="fx"></canvas><div id="hero-body"></div></section>
+<div id="alert" class="alert hide"></div>
+
+<section class="card" id="nc-card"><h2 data-t="nc"></h2><div class="nc-sum" id="nc-sum"></div><div class="bars" id="nc-bars"></div><div class="axis" id="nc-axis"></div></section>
+<section class="card" id="hr-card"><h2 data-t="hourly"></h2><div class="hscroll" id="hourly"></div></section>
+
+<section class="card">
+  <div class="chips" id="chips">
+    <button class="chip" data-m="temp" data-t="temp"></button>
+    <button class="chip" data-m="precip" data-t="precip"></button>
+    <button class="chip" data-m="wind" data-t="wind"></button>
+    <button class="chip" data-m="pressure" data-t="pressure"></button>
+  </div>
+  <div id="pmode" class="seg hide"><button type="button" data-pm="fc" data-t="pmFc"></button><button type="button" data-pm="radar" data-t="pmRad"></button></div>
+  <div id="legend" class="legend"></div>
+  <div class="lgl"><span id="lg-a"></span><span id="lg-b"></span></div>
+  <div id="fbar" class="rbar hide">
+    <div class="rtop">
+      <button id="fplay" type="button">▶</button>
+      <div class="rtime"><b id="fclock"></b><span id="frel"></span></div>
+      <span class="rtag fc" data-t="fcTag"></span>
+    </div>
+    <div class="rtrack"><input type="range" id="fslider" min="0" max="24" step="0.01" value="0"></div>
+    <div class="rends"><span data-t="now"></span><span id="fend"></span></div>
+    <div class="flg"><i class="r"></i><span data-t="lgRain"></span><i class="s"></i><span data-t="lgSnow"></span></div>
+    <div id="fsum" class="fsum"></div>
+  </div>
+  <div id="rbar" class="rbar hide">
+    <div class="rtop">
+      <button id="rplay" type="button">▶</button>
+      <div class="rtime"><b id="rclock"></b><span id="rrel"></span></div>
+      <span class="rtag" id="rtag"></span>
+    </div>
+    <div class="rtrack"><input type="range" id="rslider" min="0" max="1" step="1" value="0"><i class="now" id="rnow"></i></div>
+    <div class="rends"><span id="rstart"></span><span id="rend"></span></div>
+    <div class="rops"><button id="rwide" type="button" class="chip"></button><span id="rnote"></span></div>
+    <img id="rleg" alt="" referrerpolicy="no-referrer">
+  </div>
+  <div id="tbar" class="tbar hide"><button id="play" type="button">▶</button><input type="range" id="tslider" min="0" max="16" step="0.01" value="0"><span id="tlabel"></span></div>
+  <div id="map"></div>
+  <div id="msg" class="msg hide"></div>
+  <details class="how" id="how"><summary data-t="how"></summary><p class="info" id="mapinfo"></p></details>
+</section>
+
+<section class="card" id="vh-card">
+  <h2 data-t="vh"></h2>
+  <p class="info" style="margin:0 0 10px" data-t="vhInfo"></p>
+  <div class="cards"><div class="mini" id="c-valley"></div><div class="mini" id="c-hills"></div></div>
+  <div class="diff" id="diff"></div>
+</section>
+
+<section class="card" id="dy-card"><h2 data-t="daily"></h2><div id="daily"></div></section>
+<footer id="foot"></footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="pressure.js"></script>
+<script src="wind.js"></script>
+<script src="precip.js"></script>
+<script src="i18n.js"></script>
+<script src="icons.js"></script>
+<script src="fx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

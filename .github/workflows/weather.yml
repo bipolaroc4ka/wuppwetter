@@ -2,7 +2,7 @@
 name: Update weather
 on:
   schedule:
-    - cron: "7 * * * *"   # stuendlich, Minute 7 (das Wettermodell rechnet ohnehin nur alle 3 h neu)
+    - cron: "23 * * * *"   # stuendlich, Minute 7 (das Wettermodell rechnet ohnehin nur alle 3 h neu)
   workflow_dispatch:       # manuell startbar (Actions -> Update weather -> Run workflow)
 permissions:
   contents: write
